@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/playlist.dart';
 import '../models/track.dart';
 import '../services/local_storage_service.dart';
+import '../services/playlist_import_service.dart';
 import '../services/yt_music_service.dart';
 
 class LibraryProvider extends ChangeNotifier {
@@ -133,6 +134,32 @@ class LibraryProvider extends ChangeNotifier {
     _playlists.removeWhere((p) => p.id == playlistId);
     await _persist();
     notifyListeners();
+  }
+
+  Future<UserPlaylist?> importPlaylistFromUrl(String url) async {
+    final svc = PlaylistImportService();
+    try {
+      final res = await svc.importFromUrl(url);
+      if (res == null || res.tracks.isEmpty) return null;
+      for (final t in res.tracks) {
+        _tracks[t.id] = _tracks[t.id] ?? t;
+      }
+      final cover = res.tracks
+          .map((t) => t.coverUrl)
+          .firstWhere((c) => c.isNotEmpty, orElse: () => '');
+      final pl = UserPlaylist(
+        id: 'pl_${DateTime.now().millisecondsSinceEpoch}',
+        name: res.name,
+        trackIds: res.tracks.map((t) => t.id).toList(),
+        coverUrl: cover.isNotEmpty ? cover : null,
+      );
+      _playlists.insert(0, pl);
+      await _persist();
+      notifyListeners();
+      return pl;
+    } finally {
+      svc.dispose();
+    }
   }
 
   Future<void> addTrackToPlaylist(String playlistId, Track track) async {

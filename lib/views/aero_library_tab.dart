@@ -55,6 +55,82 @@ class _AeroLibraryTabState extends State<AeroLibraryTab> {
     }
   }
 
+  Future<void> _showImportDialog(BuildContext context) async {
+    final ctrl = TextEditingController();
+    var loading = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dCtx) => StatefulBuilder(
+        builder: (dCtx, setModalState) => AlertDialog(
+          backgroundColor: const Color(0xFF0A4D7C),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text('Import Playlist'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Paste a YouTube, YT Music, or Spotify link',
+                style: TextStyle(fontSize: 12.5, color: AeroColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  hintText: 'https://open.spotify.com/playlist/...',
+                  hintStyle: TextStyle(color: AeroColors.textMuted),
+                ),
+              ),
+              if (loading) ...[
+                const SizedBox(height: 14),
+                const LinearProgressIndicator(color: AeroColors.mintFresh),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: loading ? null : () => Navigator.pop(dCtx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AeroColors.mintFresh,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: loading
+                  ? null
+                  : () async {
+                      final url = ctrl.text.trim();
+                      if (url.isEmpty) return;
+                      setModalState(() => loading = true);
+                      final pl = await context
+                          .read<LibraryProvider>()
+                          .importPlaylistFromUrl(url);
+                      if (dCtx.mounted) Navigator.pop(dCtx);
+                      if (context.mounted) {
+                        if (pl != null) {
+                          setState(() => _filter = 2);
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              pl != null
+                                  ? 'Imported "${pl.name}" (${pl.trackIds.length} songs)'
+                                  : 'Could not import playlist from link',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+              child: const Text('Import'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lib = context.watch<LibraryProvider>();
@@ -81,6 +157,15 @@ class _AeroLibraryTabState extends State<AeroLibraryTab> {
                   ),
                 ),
                 const Spacer(),
+                IconButton(
+                  tooltip: 'Import Playlist',
+                  icon: const Icon(
+                    CupertinoIcons.link_circle_fill,
+                    color: AeroColors.aquaBright,
+                    size: 26,
+                  ),
+                  onPressed: () => _showImportDialog(context),
+                ),
                 IconButton(
                   icon: const Icon(
                     CupertinoIcons.plus_circle_fill,
