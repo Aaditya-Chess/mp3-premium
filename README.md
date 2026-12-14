@@ -1,9 +1,8 @@
 # MP3 Premium
 
-Frutiger Aero Android music player built with Flutter.
+ Android Music Player with Enabled Primitive Premium Features built with Flutter.
 
-Made by **Aaditya**  
-Instagram: https://www.instagram.com/aadityachess_/?utm_source=ig_web_button_share_sheet
+Developed by **Aaditya-Chess**(me)   
 
 ## Build
 ```bash
