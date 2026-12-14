@@ -19,6 +19,16 @@ class AeroAudioHandler extends BaseAudioHandler
   bool _advancing = false;
   int _loadGeneration = 0;
 
+  Duration? _loopStart;
+  Duration? _loopEnd;
+  StreamSubscription<Duration>? _abSub;
+  bool _abSeeking = false;
+
+  Duration? get loopStart => _loopStart;
+  Duration? get loopEnd => _loopEnd;
+  bool get hasSectionLoop =>
+      _loopStart != null && _loopEnd != null && _loopEnd! > _loopStart!;
+
   final StreamController<Track?> _currentTrackCtrl =
       StreamController<Track?>.broadcast();
   final StreamController<String?> _errorCtrl =
@@ -55,6 +65,34 @@ class AeroAudioHandler extends BaseAudioHandler
     await session.configure(const AudioSessionConfiguration.music());
   }
 
+  void setSectionLoop(Duration start, Duration end) {
+    if (end <= start) return;
+    _loopStart = start;
+    _loopEnd = end;
+    _abSub?.cancel();
+    _abSub = _player.positionStream.listen((pos) async {
+      if (_abSeeking || _loopStart == null || _loopEnd == null) return;
+      if (pos >= _loopEnd!) {
+        _abSeeking = true;
+        try {
+          await _player.seek(_loopStart!);
+        } finally {
+          _abSeeking = false;
+        }
+      }
+    });
+    if (_player.position < start || _player.position >= end) {
+      unawaited(_player.seek(start));
+    }
+  }
+
+  void clearSectionLoop() {
+    _loopStart = null;
+    _loopEnd = null;
+    _abSub?.cancel();
+    _abSub = null;
+  }
+
   Future<void> playTrack(
     Track track, {
     List<Track>? contextList,
@@ -81,6 +119,7 @@ class AeroAudioHandler extends BaseAudioHandler
   Future<void> _loadAndPlayCurrent() async {
     final track = currentTrack;
     if (track == null) return;
+    clearSectionLoop();
     final myGen = ++_loadGeneration;
     _currentTrackCtrl.add(track);
     _errorCtrl.add(null);

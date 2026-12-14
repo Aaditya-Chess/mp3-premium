@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +90,17 @@ class AeroNowPlayingScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Clip & Loop (A–B)',
+                      icon: Icon(
+                        CupertinoIcons.scissors,
+                        color: player.hasSectionLoop
+                            ? AeroColors.mintFresh
+                            : Colors.white,
+                        size: 22,
+                      ),
+                      onPressed: () => _showTimeFrameLoopSheet(context, player),
                     ),
                     IconButton(
                       icon: const Icon(
@@ -295,6 +307,179 @@ class AeroNowPlayingScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _showTimeFrameLoopSheet(BuildContext context, PlayerProvider player) {
+    final double totalSec = (player.duration.inMilliseconds / 1000.0)
+        .clamp(5.0, 3600.0)
+        .toDouble();
+    double startSec = player.loopStart != null
+        ? (player.loopStart!.inMilliseconds / 1000.0)
+            .clamp(0.0, totalSec - 1.5)
+            .toDouble()
+        : (player.position.inMilliseconds / 1000.0)
+            .clamp(0.0, math.max(0.0, totalSec - 12.0))
+            .toDouble();
+    double endSec = player.loopEnd != null
+        ? (player.loopEnd!.inMilliseconds / 1000.0)
+            .clamp(startSec + 1.0, totalSec)
+            .toDouble()
+        : (startSec + 18.0).clamp(startSec + 1.5, totalSec).toDouble();
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xEE083D66),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final startDur = Duration(milliseconds: (startSec * 1000).round());
+          final endDur = Duration(milliseconds: (endSec * 1000).round());
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.scissors,
+                        color: AeroColors.mintFresh,
+                        size: 19,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'TimeFrame Clip & Loop (A–B)',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${(endSec - startSec).toStringAsFixed(1)}s',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AeroColors.mintFresh,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Start A: ${_fmt(startDur)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'End B: ${_fmt(endDur)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(ctx).copyWith(
+                      activeTrackColor: AeroColors.mintFresh,
+                      inactiveTrackColor: Colors.white24,
+                      thumbColor: Colors.white,
+                    ),
+                    child: RangeSlider(
+                      min: 0.0,
+                      max: totalSec,
+                      values: RangeValues(startSec, endSec),
+                      onChanged: (vals) {
+                        if (vals.end - vals.start < 1.5) return;
+                        setModalState(() {
+                          startSec = vals.start;
+                          endSec = vals.end;
+                        });
+                      },
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            final now = (player.position.inMilliseconds / 1000.0)
+                                .clamp(0.0, endSec - 1.5)
+                                .toDouble();
+                            setModalState(() => startSec = now);
+                          },
+                          child: const Text('Set A = Now'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            final now = (player.position.inMilliseconds / 1000.0)
+                                .clamp(startSec + 1.5, totalSec)
+                                .toDouble();
+                            setModalState(() => endSec = now);
+                          },
+                          child: const Text('Set B = Now'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (player.hasSectionLoop) ...[
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              player.clearSectionLoop();
+                              Navigator.pop(ctx);
+                            },
+                            child: const Text(
+                              'Clear',
+                              style: TextStyle(color: AeroColors.errorRed),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        flex: 2,
+                        child: AeroGlossButton(
+                          onTap: () {
+                            player.setSectionLoop(startDur, endDur);
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text(
+                            'Loop Clip',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

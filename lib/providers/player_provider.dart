@@ -59,6 +59,19 @@ class PlayerProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get shuffle => handler.shuffle;
   AudioServiceRepeatMode get repeatMode => handler.repeatMode;
+  Duration? get loopStart => handler.loopStart;
+  Duration? get loopEnd => handler.loopEnd;
+  bool get hasSectionLoop => handler.hasSectionLoop;
+
+  void setSectionLoop(Duration start, Duration end) {
+    handler.setSectionLoop(start, end);
+    notifyListeners();
+  }
+
+  void clearSectionLoop() {
+    handler.clearSectionLoop();
+    notifyListeners();
+  }
 
   Future<void> playTrack(Track track, {List<Track>? contextList}) async {
     await library.recordPlay(track);
