@@ -398,6 +398,63 @@ class YtMusicService {
     }
   }
 
+  /// Fetches uploads from a personal YouTube channel (@handle or channel URL)
+  /// or resolves direct/unlisted YouTube video URLs.
+  Future<List<Track>> fetchChannelOrUnlisted(String rawInput) async {
+    final lines = rawInput
+        .split(RegExp(r'[\n,\s]+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return [];
+
+    final tracks = <Track>[];
+    for (final entry in lines) {
+      try {
+        if (entry.startsWith('@') ||
+            entry.contains('/@') ||
+            entry.contains('/channel/')) {
+          final ch = entry.contains('/channel/')
+              ? await _yt.channels.get(
+                  entry.split('/channel/').last.split('/').first,
+                )
+              : await _yt.channels.getByHandle(
+                  entry.contains('/@')
+                      ? '@${entry.split('/@').last.split('/').first}'
+                      : entry,
+                );
+          final uploads =
+              await _yt.channels.getUploads(ch.id).take(25).toList();
+          for (final v in uploads) {
+            tracks.add(
+              Track(
+                id: 'yt_${v.id.value}',
+                videoId: v.id.value,
+                title: v.title,
+                artist: v.author,
+                coverUrl: v.thumbnails.highResUrl,
+                durationMs: (v.duration ?? Duration.zero).inMilliseconds,
+              ),
+            );
+          }
+        } else {
+          final v = await _yt.videos.get(entry);
+          tracks.add(
+            Track(
+              id: 'yt_${v.id.value}',
+              videoId: v.id.value,
+              title: v.title,
+              artist: v.author,
+              coverUrl: v.thumbnails.highResUrl,
+              durationMs: (v.duration ?? Duration.zero).inMilliseconds,
+            ),
+          );
+        }
+      } catch (_) {}
+    }
+    return tracks;
+  }
+
   List<Track> _parseInnerTubeResults(
     Map<String, dynamic> data, {
     required int limit,

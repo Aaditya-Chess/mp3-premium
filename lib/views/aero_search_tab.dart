@@ -57,6 +57,58 @@ class _AeroSearchTabState extends State<AeroSearchTab> {
     }
   }
 
+  Future<void> _showChannelOrUnlistedDialog() async {
+    final inputCtrl = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF0A4D7C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('YT Channel / Unlisted'),
+        content: TextField(
+          controller: inputCtrl,
+          maxLines: 3,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(
+            hintText: 'Paste @channel handle or unlisted video link(s)...',
+            hintStyle: TextStyle(color: AeroColors.textMuted),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AeroColors.mintFresh,
+              foregroundColor: Colors.black,
+            ),
+            onPressed: () => Navigator.pop(dCtx, inputCtrl.text),
+            child: const Text('Fetch'),
+          ),
+        ],
+      ),
+    );
+    if (raw == null || raw.trim().isEmpty || !mounted) return;
+
+    _focus.unfocus();
+    setState(() {
+      _loading = true;
+      _hasSearched = true;
+    });
+
+    final items =
+        await context.read<YtMusicService>().fetchChannelOrUnlisted(raw);
+    if (mounted) {
+      setState(() {
+        _results = items;
+        _loading = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final lib = context.watch<LibraryProvider>();
@@ -151,6 +203,55 @@ class _AeroSearchTabState extends State<AeroSearchTab> {
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 155),
                         children: [
+                          GestureDetector(
+                            onTap: _showChannelOrUnlistedDialog,
+                            child: const AeroGlassCard(
+                              borderRadius: 20,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.person_crop_circle,
+                                    color: AeroColors.mintFresh,
+                                    size: 24,
+                                  ),
+                                  SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Personal YT Channel / Unlisted',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Fetch channel uploads or unlisted links',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: AeroColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    CupertinoIcons.chevron_forward,
+                                    color: Colors.white70,
+                                    size: 16,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
                           if (lib.recentSearches.isNotEmpty) ...[
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
